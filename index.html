@@ -17,7 +17,7 @@
     (async () => {
       await cheerpjInit();
       cheerpjCreateDisplay(800, 600);
-      await cheerpjRunJar("/app/kelimesavar.jar");
+      await cheerpjRunJar("/app" + location.pathname.replace(/[^\/]*$/, "") + "kelimesavar.jar");
     })();
   </script>
 </body>
