@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelime Savar - Denizci Kaptan</title>
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+  <style>
+    body { margin: 0; padding: 16px; background: #0b1d2e; color: #dce9f5;
+           font-family: sans-serif; text-align: center; }
+    #oyun { width: 800px; height: 600px; margin: 0 auto; }
+    body.mobil { padding: 0; }
+    body.mobil h1, body.mobil p { display: none; }
+    body.mobil #oyun { width: 100vw; height: 100vh; height: 100dvh; }
+    button { cursor: pointer; }
+    #ac { margin-top: 10px; padding: 10px 18px; font-weight: bold; border: 0; border-radius: 8px; background: #2980b9; color: #fff; }
+    body.mobil #ac { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; white-space: nowrap; }
+    #lider { position: fixed; inset: 0; background: #0d1028; overflow: auto; padding: 16px; z-index: 10; }
+    #lider[hidden] { display: none; }
+    #lider h2 { color: #22d3ee; }
+    #ara { width: 100%; max-width: 420px; padding: 10px; font-size: 16px; border-radius: 20px; border: 2px solid #1793a8; background: #111733; color: #fff; }
+    .kutu { max-width: 640px; margin: 12px auto; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { color: #22d3ee; } th, td { padding: 9px 6px; } td:nth-child(2) { text-align: left; }
+    tbody tr:nth-child(odd) { background: #1a2147; }
+    td:nth-child(4) { color: #34d399; } td:nth-child(5) { color: #f87171; } td:nth-child(6) { color: #facc15; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Kelime Savar</h1>
+  <div id="giris">
+    <label for="ad">Kullanıcı adı:</label>
+    <input id="ad" maxlength="20" autocomplete="off">
+    <button id="basla">Oyuna başla</button>
+    <div><small>Kullanıcı adınız, oynama süreniz ve oyundaki ilerlemeniz ders projesi için kaydedilir.</small></div>
+  </div>
+  <div id="oyun"></div>
+  <button id="ac">🏆 Liderlik Tablosu</button>
+  <div id="lider" hidden>
+    <h2>🏆 LİDERLİK TABLOSU</h2>
+    <input id="ara" placeholder="Kaptan adı ara...">
+    <div class="kutu"><table>
+      <thead><tr><th>#</th><th>Oyuncu</th><th>Seviye</th><th>Doğru</th><th>Yanlış</th><th>Skor</th></tr></thead>
+      <tbody id="satirlar"></tbody>
+    </table></div>
+    <div id="bilgi"></div>
+    <button id="yenile">Yenile</button> <button id="kapat">Oyuna dön</button>
+  </div>
+  <p><small>Bilgisayar ve klavye ile oynanır. Oyundan çıktıysanız sayfayı yenileyin. Built with CheerpJ.</small></p>
+  <script type="module">
+    // Google Apps Script web uygulaması adresini tırnakların arasına yapıştırın
+    const KAYIT_ADRESI = "";
+
+    const el = id => document.getElementById(id);
+    let liste = [];
+    function ciz() {
+      const q = el("ara").value.toLocaleLowerCase("tr");
+      el("satirlar").replaceChildren(...liste.map((o, i) => [i + 1, o.ad, o.seviye, o.dogru, o.yanlis, o.puan])
+        .filter(s => String(s[1]).toLocaleLowerCase("tr").includes(q))
+        .map(s => {
+          const tr = document.createElement("tr");
+          s.forEach(x => tr.insertCell().textContent = x);
+          return tr;
+        }));
+    }
+    async function yukle() {
+      el("bilgi").textContent = "Yükleniyor...";
+      try {
+        liste = await (await fetch(KAYIT_ADRESI)).json();
+        el("bilgi").textContent = "Toplam oyuncu: " + liste.length;
+        ciz();
+      } catch { el("bilgi").textContent = "Tablo alınamadı."; }
+    }
+    el("ac").onclick = () => { el("lider").hidden = false; yukle(); };
+    el("yenile").onclick = yukle;
+    el("kapat").onclick = () => el("lider").hidden = true;
+    el("ara").oninput = ciz;
+
+    const kutu = document.getElementById("ad");
+    kutu.value = localStorage.getItem("ad") || "";
+    const ad = await new Promise(tamam => {
+      const dene = () => { const a = kutu.value.trim(); if (a) tamam(a); else kutu.focus(); };
+      document.getElementById("basla").onclick = dene;
+      kutu.onkeydown = e => { if (e.key === "Enter") dene(); };
+    });
+    localStorage.setItem("ad", ad);
+    document.getElementById("giris").remove();
+
+    let sure = 0, durum = {};
+    setInterval(() => { if (!document.hidden) sure++; }, 1000);
+    function gonder() {
+      if (!KAYIT_ADRESI) return;
+      fetch(KAYIT_ADRESI, { method: "POST", mode: "no-cors", keepalive: true,
+        body: JSON.stringify({ ad, sure, ...durum }) }).catch(() => {});
+      sure = 0;
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) gonder(); });
+
+    await cheerpjInit({ version: 8, natives: {
+      async Java_kelimesavar_WebMain_raporla(lib, puan, seviye, dil, gemi, kelime, dogru, yanlis) {
+        durum = { puan, seviye: String(seviye), dil: String(dil), gemi: String(gemi), kelime, dogru, yanlis };
+        gonder();
+      }
+    }});
+    const mobil = matchMedia("(pointer: coarse)").matches;
+    const oyun = document.getElementById("oyun");
+    if (mobil) document.body.classList.add("mobil");
+    if (mobil) cheerpjCreateDisplay(-1, -1, oyun);
+    else cheerpjCreateDisplay(800, 600, oyun);
+    // Sayfa alt klasörde olsa da (GitHub Pages) JAR bulunsun
+    const klasor = new URL(".", location.href).pathname;
+    await cheerpjRunMain("kelimesavar.WebMain", "/app" + klasor + "KelimeSavar.jar",
+        ad, mobil ? "mobil" : "pc");
+  </script>
+</body>
+</html>
