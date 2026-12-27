@@ -48,8 +48,9 @@
   </div>
   <p><small>Bilgisayar ve klavye ile oynanır. Oyundan çıktıysanız sayfayı yenileyin. Built with CheerpJ.</small></p>
   <script type="module">
-    // Google Apps Script web uygulaması adresini tırnakların arasına yapıştırın
-    const KAYIT_ADRESI = "https://script.google.com/macros/s/AKfycbwLESB5MB0Gz69-88kmtoBWflMqM61sSHBIO4kLAnzYiAreSNfehW9Pk2ILersjrFPB/exec";
+    // Supabase panelinden kopyalayın (sondaki / olmadan). Sadece "publishable" anahtar!
+    const SUPABASE_URL = "https://amaqmzcvyrfdytwthtny.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_rJLC7fBzLVyt2p2lfEZNFA_0gdHSWO-";
 
     const el = id => document.getElementById(id);
     let liste = [];
@@ -66,7 +67,10 @@
     async function yukle() {
       el("bilgi").textContent = "Yükleniyor...";
       try {
-        liste = await (await fetch(KAYIT_ADRESI)).json();
+        const cevap = await fetch(SUPABASE_URL + "/rest/v1/oyuncular?select=ad,seviye,dogru,yanlis,puan&order=puan.desc",
+          { headers: { apikey: SUPABASE_KEY } });
+        if (!cevap.ok) throw new Error(await cevap.text());
+        liste = await cevap.json();
         el("bilgi").textContent = "Toplam oyuncu: " + liste.length;
         ciz();
       } catch { el("bilgi").textContent = "Tablo alınamadı."; }
@@ -89,9 +93,14 @@
     let sure = 0, durum = {};
     setInterval(() => { if (!document.hidden) sure++; }, 1000);
     function gonder() {
-      if (!KAYIT_ADRESI) return;
-      fetch(KAYIT_ADRESI, { method: "POST", mode: "no-cors", keepalive: true,
-        body: JSON.stringify({ ad, sure, ...durum }) }).catch(() => {});
+      if (!durum.seviye) return; // oyundan henüz veri gelmediyse bekle
+      const govde = { p_ad: ad, p_sure: sure };
+      for (const [k, v] of Object.entries(durum)) govde["p_" + k] = v;
+      fetch(SUPABASE_URL + "/rest/v1/rpc/kaydet", { method: "POST", keepalive: true,
+        headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(govde) })
+        .then(c => { if (!c.ok) c.text().then(t => console.error("Supabase:", t)); })
+        .catch(h => console.error("Supabase:", h));
       sure = 0;
     }
     document.addEventListener("visibilitychange", () => { if (document.hidden) gonder(); });
